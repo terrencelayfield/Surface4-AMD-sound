@@ -1,0 +1,8 @@
+# Realtek and Microsoft files that must not be redistributed here
+*.sys
+*.inf
+*.cat
+*.dll
+*.exe
+RtHDDump*
+audio-driver/
