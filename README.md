@@ -2,7 +2,9 @@
 
 Adding sound to surface-linux on the Surface Laptop 4 (AMD).
 
-> **Beta 1 (1.0.0-beta.1).** This has not produced confirmed sound on a real laptop yet. It installs a guided test that tries the settings Windows uses, and keeps them only if you hear sound and choose to.
+> **Try a full shutdown first.** On the laptop this was built for, speakers and headphones started working after a full shutdown (not Restart) and a start into the standard Fedora kernel. None of the settings in this repository were applied. We don't know yet whether the shutdown or the different kernel made the difference.
+
+`surface-audio` 1.0.0-beta.1 is a diagnostic tool, not a confirmed fix. Use it if audio is still silent after a full shutdown.
 
 ## Install and test
 
@@ -40,9 +42,9 @@ After `disable` or `uninstall`, shut down fully to clear the settings from the c
 
 ## The problem
 
-On Fedora with the linux-surface kernel, the laptop detects its audio chip and streams sound to it, but the speakers and headphone jack stay silent. Another owner reported the same silence on Linux Mint in [linux-surface issue #1806](https://github.com/linux-surface/linux-surface/issues/1806).
+On Fedora, the laptop detected its audio chip and streamed sound to it, but the speakers and headphone jack stayed silent. Another owner reported the same silence on Linux Mint in [linux-surface issue #1806](https://github.com/linux-surface/linux-surface/issues/1806).
 
-The likely cause is chip setup that the Windows driver does and Linux doesn't. That is not confirmed. See [what the comparison found](docs/findings.md).
+When it was silent, parts of the audio chip appeared to be in a low-power state. What puts it there is not known. See [the findings](docs/findings.md).
 
 | | |
 | --- | --- |
@@ -70,6 +72,7 @@ Open an issue to share your text files. Please don't upload the Realtek driver f
 
 ## Next steps
 
-1. Test beta 1 on the laptop.
-2. If a setting produces sound, confirm that it survives a restart and sleep.
-3. Send the setting to the Linux kernel so that no installer is needed.
+1. Shut down fully, start the linux-surface kernel, and check whether audio still works.
+2. Check audio after a Restart and after sleep.
+3. If the silence returns, run `surface-audio test` and compare the results with the findings.
+4. If a setting then brings the sound back, send it to the Linux kernel.

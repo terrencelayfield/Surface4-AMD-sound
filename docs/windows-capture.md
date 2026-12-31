@@ -1,6 +1,6 @@
 # Capture the working audio settings from Windows
 
-These steps record how the Windows driver sets up the Realtek ALC274 while sound is playing. Comparing that with Fedora may show what Linux is missing.
+These steps record how the Windows driver sets up the Realtek ALC274 while sound is playing. Comparing that with Fedora helps when audio is silent. Try a full shutdown first.
 
 **The Windows steps have been used on one 15-inch laptop. The Fedora script has not been run on real hardware yet.** If one doesn't match what you see, stop and note what happened.
 

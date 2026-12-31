@@ -1,32 +1,37 @@
-# What the Windows and Fedora comparison found
+# Audio findings
 
-Both captures came from 15-inch Surface Laptop 4 (AMD) laptops with the same audio ID (`10ec:0274`, subsystem `10ec122c`). Windows used Realtek driver 6.0.9023.2.
+All captures came from 15-inch Surface Laptop 4 (AMD) laptops with the same audio ID (`10ec:0274`, subsystem `10ec122c`). Windows used Realtek driver 6.0.9023.2.
 
-## Settings that differ (node 0x20)
+## Current status
 
-| Setting | Fedora | Windows, speakers | Windows, headphones | Windows, idle |
-| --- | --- | --- | --- | --- |
-| `0x03` | `f000` | `f002` | `f002` | `f002` |
-| `0x0e` | `6400` | `65c0` | `65c0` | `65c0` |
-| **`0x10`** | **`05a0`** | **`c5a0`** | **`85a0`** | **`85a0`** |
-| `0x1b` | `424b` | `4e4b` | `4e4b` | `4e4b` |
-| `0x33` | `8401` | `8c01` | `8c01` | `8c01` |
-| `0x3b` | `8000` | `0000` | `0000` | `0000` |
-| `0x4a` | `20db` | `20fb` | `20fb` | `20fb` |
-| `0x6b` | `40b8` | `50a0` | `50a0` | `50a0` |
+Speakers and headphones work in Fedora on kernel `7.3.11-300.fc45` after a full shutdown, with no settings from this repository applied. The laptop was silent before that. Two things changed at once, so either could be the reason:
 
-`0x22`, `0x23`, `0x25` and `0x26` also differ. In Fedora they match the last command of the kernel's `alc298-samsung-amp` setting, which had been tried on that laptop, so they look like leftovers from that experiment.
+- the full shutdown
+- the kernel, if the silent capture was taken on the linux-surface kernel (`7.3.10-1.surface` was in use earlier, but the capture doesn't record it)
 
-## Main suspect: `0x10`
+## Settings compared (node 0x20)
 
-It is the only one of these settings that changes when the speakers are playing. One reading is that the top bit (`8000`) enables output in general and the next bit (`4000`) enables the speakers. Fedora has both off, which would fit silence from both the speakers and the headphones. This is an inference, not documented behavior.
+| Setting | Fedora, silent | Fedora, working | Windows, speakers playing |
+| --- | --- | --- | --- |
+| **`0x03`** | **`f000`** | **`0002`** | **`f002`** |
+| **`0x0e`** | **`6400`** | **`65c0`** | **`65c0`** |
+| `0x10` | `05a0` | `05a0` | `c5a0` |
+| **`0x1b`** | **`424b`** | **`4e4b`** | **`4e4b`** |
+| `0x33` | `8401` | `8401` | `8c01` |
+| `0x3b` | `8000` | `8000` | `0000` |
+| `0x4a` | `20db` | `20db` | `20fb` |
+| `0x6b` | `40b8` | `40b8` | `50a0` |
 
-The kernel's existing fix for an HP all-in-one with the same chip (`ALC274_FIXUP_HP_VERBS`) also sets both bits, writing `c580`.
+## What this tells us
 
-## Other differences
+**`0x10` is not needed.** It was the first suspect, but sound works in Fedora while it still has its original value. The same is true of `0x33`, `0x3b`, `0x4a` and `0x6b`.
 
-- Windows sends speaker sound through output `0x02`. Linux uses `0x03`.
-- Windows has the amplifier power flag (EAPD) off on the speaker pin while playing. Linux has it on.
-- The Windows driver reports no Realtek smart amplifier.
+**`0x03`, `0x0e` and `0x1b` track the silence.** In both working cases, bit `0002` of `0x03`, bits `01c0` of `0x0e` and bits `0c00` of `0x1b` are on. In the silent capture they are all off. The kernel's Realtek driver describes these settings, for related chips, as power-down control, power supply for the audio converters, and power supply control. That suggests the chip was stuck in a low-power state. It is an inference from one silent capture, and hasn't been tested by changing those bits.
 
-The Fedora capture was not taken after a full shutdown.
+## What put the chip in that state
+
+Not known. What we could rule out or not:
+
+- The `alc298-samsung-amp` experiment writes only `0x22`, `0x23`, `0x25` and `0x26`, so it doesn't directly explain the three differences. Its leftovers were in the silent capture, which shows the chip had kept old values across at least one restart.
+- The linux-surface 7.3 patches we could read don't change the driver for this chip. We didn't see the complete patch list.
+- We found no code in the kernel's Realtek driver that writes these three bits for the ALC274 by default. If the chip starts up in the low-power state, the driver would not correct it.
