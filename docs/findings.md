@@ -4,10 +4,14 @@ All captures came from 15-inch Surface Laptop 4 (AMD) laptops with the same audi
 
 ## Current status
 
-Speakers and headphones work in Fedora on kernel `7.3.11-300.fc45` after a full shutdown, with no settings from this repository applied. The laptop was silent before that. Two things changed at once, so either could be the reason:
+Speakers and headphones work in Fedora after a full shutdown, with no settings from this repository applied. The laptop was silent before that.
 
-- the full shutdown
-- the kernel, if the silent capture was taken on the linux-surface kernel (`7.3.10-1.surface` was in use earlier, but the capture doesn't record it)
+| Kernel | Result | Settings below |
+| --- | --- | --- |
+| `7.3.11-300.fc45` (standard Fedora) | Speakers and headphones work | "Fedora, working" column |
+| `7.3.10-1.surface.fc45` (linux-surface) | Speakers work, headphones not reported | The same |
+
+So the linux-surface kernel doesn't cause the silence by itself. The full shutdown is the most likely reason the sound came back. The silence hasn't been reproduced since, and it isn't recorded whether the linux-surface run also followed a full shutdown.
 
 ## Settings compared (node 0x20)
 
@@ -33,5 +37,6 @@ Speakers and headphones work in Fedora on kernel `7.3.11-300.fc45` after a full 
 Not known. What we could rule out or not:
 
 - The `alc298-samsung-amp` experiment writes only `0x22`, `0x23`, `0x25` and `0x26`, so it doesn't directly explain the three differences. Its leftovers were in the silent capture, which shows the chip had kept old values across at least one restart.
-- The linux-surface 7.3 patches we could read don't change the driver for this chip. We didn't see the complete patch list.
+- The linux-surface kernel works on this laptop with the same settings as the standard kernel.
+- Restart and sleep haven't been checked yet.
 - We found no code in the kernel's Realtek driver that writes these three bits for the ALC274 by default. If the chip starts up in the low-power state, the driver would not correct it.

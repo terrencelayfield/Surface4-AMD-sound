@@ -2,7 +2,7 @@
 
 Adding sound to surface-linux on the Surface Laptop 4 (AMD).
 
-> **Try a full shutdown first.** On the laptop this was built for, speakers and headphones started working after a full shutdown (not Restart) and a start into the standard Fedora kernel. None of the settings in this repository were applied. We don't know yet whether the shutdown or the different kernel made the difference.
+> **Try a full shutdown first.** On the laptop this was built for, speakers and headphones started working after a full shutdown (not Restart), with none of the settings in this repository applied. The speakers have since worked on both the standard Fedora kernel and the linux-surface kernel, so the shutdown is the likely reason.
 
 `surface-audio` 1.0.0-beta.1 is a diagnostic tool, not a confirmed fix. Use it if audio is still silent after a full shutdown.
 
@@ -72,7 +72,6 @@ Open an issue to share your text files. Please don't upload the Realtek driver f
 
 ## Next steps
 
-1. Shut down fully, start the linux-surface kernel, and check whether audio still works.
-2. Check audio after a Restart and after sleep.
-3. If the silence returns, run `surface-audio test` and compare the results with the findings.
-4. If a setting then brings the sound back, send it to the Linux kernel.
+1. Check audio after a Restart and after sleep.
+2. If the silence returns, run `surface-audio test` and compare the results with the findings.
+3. If a setting then brings the sound back, send it to the Linux kernel.
