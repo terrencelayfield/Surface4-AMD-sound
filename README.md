@@ -51,7 +51,7 @@ After `disable` or `uninstall`, shut down fully to clear the settings from the c
 
 ## Why it happens
 
-This isn't proven. While the laptop was silent, parts of the audio chip appeared to be in a low-power state, and the chip still held some settings that match Windows. Windows may have left it that way, and restarting may not cut the chip's power. The [findings](docs/findings.md) have the full comparison.
+This isn't proven. While the laptop was silent, parts of the audio chip appeared to be in a low-power state, and the chip still held some settings that match Windows. That laptop ran Windows before its drive was wiped and Fedora was installed. Windows may have left the chip that way. Wiping the drive doesn't reset the audio chip, and restarting may not cut its power, so the settings could carry over into Linux. The [findings](docs/findings.md) have the full comparison.
 
 Another owner reported the same silence on Linux Mint in [linux-surface issue #1806](https://github.com/linux-surface/linux-surface/issues/1806). We don't know whether it has the same cause.
 

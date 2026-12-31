@@ -50,12 +50,12 @@ The other 114 settings are the same in both Fedora captures. Outside this table,
 
 ## Likely explanation
 
-1. Windows ran on the laptop at some point before Fedora and put the chip in a low-power state when it stopped.
-2. The laptop was then only restarted, so the chip never lost power and kept that state.
+1. Windows ran on the laptop before Fedora, which its owner has confirmed. It may have put the chip in a low-power state when it stopped.
+2. The drive was wiped and Fedora was installed. Wiping a drive doesn't reset the audio chip. If the laptop was only restarted from then on, the chip may never have lost power and would have kept that state.
 3. Linux doesn't write these three settings for this chip, so it never turned the power back on.
 4. A full shutdown reset the chip.
 
-This fits the captures but is not proven. The silence hasn't been reproduced, and we don't know whether Windows ever ran on that laptop. The [linux-surface wiki](https://github.com/linux-surface/linux-surface/wiki/Surface-Laptop-4) describes a similar problem: static instead of audio when Windows ran just before Linux, fixed by a full shutdown.
+This fits the captures but is not proven. The silence hasn't been reproduced, and we don't know whether the laptop was ever fully shut down between Windows and the silent capture. The [linux-surface wiki](https://github.com/linux-surface/linux-surface/wiki/Surface-Laptop-4) describes a similar problem: static instead of audio when Windows ran just before Linux, fixed by a full shutdown.
 
 ## Recovering without a shutdown
 
