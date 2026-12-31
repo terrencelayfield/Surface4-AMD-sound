@@ -2,9 +2,9 @@
 
 Adding sound to surface-linux on the Surface Laptop 4 (AMD).
 
-> **Try a full shutdown first.** On the laptop this was built for, speakers and headphones started working after a full shutdown (not Restart), with none of the settings in this repository applied. The speakers have since worked on both the standard Fedora kernel and the linux-surface kernel, so the shutdown is the likely reason.
+> **Try a full shutdown first.** On the laptop this was built for, speakers and headphones started working after a full shutdown (not Restart), with none of the settings in this repository applied. The speakers have since worked on both the standard Fedora kernel and the linux-surface kernel, so the shutdown is the likely reason. The silence may start when Windows ran on the laptop before Linux and the laptop was only ever restarted, not shut down.
 
-`surface-audio` 1.0.0-beta.1 is a diagnostic tool, not a confirmed fix. Use it if audio is still silent after a full shutdown.
+`surface-audio` 1.0.0-beta.2 is a diagnostic tool, not a confirmed fix. Use it if audio is still silent after a full shutdown.
 
 ## Install and test
 
@@ -44,7 +44,7 @@ After `disable` or `uninstall`, shut down fully to clear the settings from the c
 
 On Fedora, the laptop detected its audio chip and streamed sound to it, but the speakers and headphone jack stayed silent. Another owner reported the same silence on Linux Mint in [linux-surface issue #1806](https://github.com/linux-surface/linux-surface/issues/1806).
 
-When it was silent, parts of the audio chip appeared to be in a low-power state. What puts it there is not known. See [the findings](docs/findings.md).
+When it was silent, parts of the audio chip appeared to be in a low-power state. The evidence points to settings left behind by Windows. See [the findings](docs/findings.md).
 
 | | |
 | --- | --- |
@@ -73,5 +73,6 @@ Open an issue to share your text files. Please don't upload the Realtek driver f
 ## Next steps
 
 1. Check audio after a Restart and after sleep.
-2. If the silence returns, run `surface-audio test` and compare the results with the findings.
-3. If a setting then brings the sound back, send it to the Linux kernel.
+2. On a laptop with Windows, choose Restart in Windows, start Linux, and see whether the silence appears.
+3. If it does, run `surface-audio test` before shutting down.
+4. If a setting then brings the sound back, send it to the Linux kernel.
