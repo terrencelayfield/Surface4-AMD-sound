@@ -2,13 +2,47 @@
 
 Adding sound to surface-linux on the Surface Laptop 4 (AMD).
 
-> **There is no working fix yet.** Nothing in this repository will make audio work today. It currently holds tools for collecting the information needed to build a fix.
+> **Beta 1 (1.0.0-beta.1).** This has not produced confirmed sound on a real laptop yet. It installs a guided test that tries the settings Windows uses, and keeps them only if you hear sound and choose to.
+
+## Install and test
+
+For the Surface Laptop 4 (AMD) on Fedora with the linux-surface kernel.
+
+1. Get the files and install. While this repository is private, you need to sign in to GitHub first:
+
+   ```bash
+   sudo dnf install -y gh git
+   gh auth login
+   gh repo clone terrencelayfield/Surface4-AMD-sound
+   cd Surface4-AMD-sound
+   ./install.sh
+   ```
+
+   The installer stops if the laptop doesn't have the right audio chip.
+
+2. Shut down fully (not Restart), start again, and unplug any headphones.
+
+3. Run the test and answer what you hear:
+
+   ```bash
+   surface-audio test
+   ```
+
+   It changes one group of settings at a time at reduced volume, then puts everything back. If you hear sound, it offers to load those settings at every startup. Results are saved in your home folder as `surface-audio-test-*.txt`.
+
+| Command | What it does |
+| --- | --- |
+| `surface-audio status` | Shows what is saved and what the chip is using |
+| `surface-audio disable` | Stops loading the saved settings at startup |
+| `surface-audio uninstall` | Does the same, then removes the program |
+
+After `disable` or `uninstall`, shut down fully to clear the settings from the chip.
 
 ## The problem
 
 On Fedora with the linux-surface kernel, the laptop detects its audio chip and streams sound to it, but the speakers and headphone jack stay silent. Another owner reported the same silence on Linux Mint in [linux-surface issue #1806](https://github.com/linux-surface/linux-surface/issues/1806).
 
-The likely cause is chip setup that the Windows driver does and Linux doesn't. That is not confirmed.
+The likely cause is chip setup that the Windows driver does and Linux doesn't. That is not confirmed. See [what the comparison found](docs/findings.md).
 
 | | |
 | --- | --- |
@@ -36,7 +70,6 @@ Open an issue to share your text files. Please don't upload the Realtek driver f
 
 ## Next steps
 
-1. Collect the Windows and Fedora captures.
-2. Compare them to find the missing settings.
-3. Test those settings on the laptop.
-4. Package a working fix as an installer.
+1. Test beta 1 on the laptop.
+2. If a setting produces sound, confirm that it survives a restart and sleep.
+3. Send the setting to the Linux kernel so that no installer is needed.

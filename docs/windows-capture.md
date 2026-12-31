@@ -2,7 +2,7 @@
 
 These steps record how the Windows driver sets up the Realtek ALC274 while sound is playing. Comparing that with Fedora may show what Linux is missing.
 
-**These steps have not been tested on this laptop yet.** If one doesn't match what you see, stop and note what happened.
+**The Windows steps have been used on one 15-inch laptop. The Fedora script has not been run on real hardware yet.** If one doesn't match what you see, stop and note what happened.
 
 ## Choose your setup
 

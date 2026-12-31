@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# surface-audio: beta audio enabler for the Surface Laptop 4 (AMD),
+# Realtek ALC274 10ec:0274, subsystem 10ec122c.
+#
+# It has not been confirmed to produce sound on real hardware yet.
+#
+# Usage: surface-audio COMMAND
+#   test       try the settings while a sound plays, then offer to keep them
+#              (add --ignore-leftovers to skip the check for old experiments)
+#   status     show what is saved and what the chip is using now
+#   disable    stop loading the saved settings at startup
+#   uninstall  disable, then remove this program
+#
+# Run it as your normal user. It asks for sudo when it needs it.
+set -euo pipefail
+
+# These paths can be overridden for testing.
+ASOUND_DIR=${ASOUND_DIR:-/proc/asound}
+DEV_DIR=${DEV_DIR:-/dev/snd}
+PARAM_DIR=${PARAM_DIR:-/sys/module/snd_hda_intel/parameters}
+FIRMWARE=${FIRMWARE:-/usr/lib/firmware/surface-audio.fw}
+MODPROBE_CONF=${MODPROBE_CONF:-/etc/modprobe.d/surface-audio-beta.conf}
+MODEL_PARAM=$PARAM_DIR/model
+readonly VERSION=1.0.0-beta.1
+readonly VENDOR_ID=0x10ec0274 SUBSYSTEM_ID=0x10ec122c
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+usage() { sed -n '2,/^set -/{/^set -/d;s/^# \{0,1\}//p}' "$0"; }
+
+# Settings that differ between Windows and Fedora, with the Windows values.
+readonly COEFS=(0x03 0x0e 0x10 0x1b 0x33 0x3b 0x4a 0x6b)
+declare -Ar WINDOWS=([0x03]=0xf002 [0x0e]=0x65c0 [0x10]=0xc5a0 [0x1b]=0x4e4b
+    [0x33]=0x8c01 [0x3b]=0x0000 [0x4a]=0x20fb [0x6b]=0x50a0)
+
+disable() {
+    if [[ -e $MODPROBE_CONF || -e $FIRMWARE ]]; then
+        sudo rm -f "$MODPROBE_CONF" "$FIRMWARE"
+        echo "Saved audio settings removed. Shut down fully and start again to clear them from the chip."
+    else
+        echo "No saved audio settings to remove."
+    fi
+}
+
+ignore_leftovers=no
+command=${1:-help}
+case $command in
+    test)
+        case ${2:-} in
+            '') ;;
+            --ignore-leftovers) ignore_leftovers=yes ;;
+            *) usage; exit 2 ;;
+        esac ;;
+    status) ;;
+    disable) disable; exit 0 ;;
+    uninstall)
+        disable
+        sudo rm -f "$(readlink -f "$0")"
+        echo "surface-audio removed."
+        exit 0 ;;
+    help | -h | --help) usage; exit 0 ;;
+    --version) echo "$VERSION"; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+[[ $EUID -ne 0 ]] || die "run this as your normal user, without sudo, so it can reach your audio session."
+command -v hda-verb >/dev/null || die "hda-verb is missing. Install it with: sudo dnf install alsa-tools"
+
+codec=''
+for file in "$ASOUND_DIR"/card[0-9]*/codec#*; do
+    if grep -qsi "^Vendor Id: $VENDOR_ID" "$file" && grep -qsi "^Subsystem Id: $SUBSYSTEM_ID" "$file"; then
+        codec=$file
+        break
+    fi
+done
+[[ -n $codec ]] || die "no ALC274 with subsystem $SUBSYSTEM_ID found. This program is only for that laptop."
+card_dir=$(dirname "$codec")
+card=${card_dir##*/card}
+address=${codec##*#}
+dev=$DEV_DIR/hwC${card}D$address
+
+# verb NODE VERB PARAMETER: send one command and print the chip's reply in hex.
+verb() {
+    local reply
+    reply=$(sudo hda-verb "$dev" "$1" "$2" "$3" 2>&1) || { echo "hda-verb failed: $reply" >&2; return 1; }
+    reply=$(sed -n 's/^value = //p' <<<"$reply")
+    [[ -n $reply ]] || { echo "hda-verb gave no value" >&2; return 1; }
+    echo "$reply"
+}
+set_verb() { verb "$@" >/dev/null; }
+get_coef() { set_verb 0x20 0x500 "$1" && printf '0x%04x' "$(verb 0x20 0xc00 0)"; }
+set_coef() { set_verb 0x20 0x500 "$1" && set_verb 0x20 0x400 "$2"; }
+
+if [[ $command == status ]]; then
+    echo "surface-audio $VERSION"
+    if [[ -e $MODPROBE_CONF && -e $FIRMWARE ]]; then
+        echo "Saved settings: on"
+    else
+        echo "Saved settings: off"
+    fi
+    if grep -qs surface-audio "$PARAM_DIR/patch"; then
+        echo "Loaded at this startup: yes"
+    else
+        echo "Loaded at this startup: no"
+    fi
+    echo "Setting  now     Windows"
+    for c in "${COEFS[@]}"; do echo "$c     $(get_coef "$c")  ${WINDOWS[$c]}"; done
+    exit 0
+fi
+
+[[ -t 0 ]] || die "run this in a terminal, because it asks what you hear."
+command -v speaker-test >/dev/null || die "speaker-test is missing. Install it with: sudo dnf install alsa-utils"
+if grep -qs samsung "$MODEL_PARAM"; then
+    die "the kernel is still using the alc298-samsung-amp setting from an earlier experiment.
+Find it with:   grep -rn samsung /etc/modprobe.d /usr/lib/modprobe.d /proc/cmdline
+Remove it, then: sudo dracut -f
+Then shut down fully, start again and rerun this test."
+fi
+
+log=$HOME/surface-audio-test-$(date +%Y%m%d-%H%M%S).txt
+say() { echo "$*" | tee -a "$log"; }
+
+declare -A saved
+player='' changed=no
+
+restore() {
+    local i failed=0
+    # Quiet the speaker first, then undo everything in reverse.
+    set_verb 0x1b 0x300 0xb080 || failed=1
+    for ((i = ${#COEFS[@]} - 1; i >= 0; i--)); do
+        set_coef "${COEFS[i]}" "${saved[${COEFS[i]}]}" || failed=1
+    done
+    set_verb 0x1b 0x701 "${saved[route]}" || failed=1
+    set_verb 0x1b 0x70c "${saved[eapd]}" || failed=1
+    set_verb 0x02 0x300 $((0xa000 | saved[dac2l])) || failed=1
+    set_verb 0x02 0x300 $((0x9000 | saved[dac2r])) || failed=1
+    set_verb 0x03 0x300 $((0xa000 | saved[dac3l])) || failed=1
+    set_verb 0x03 0x300 $((0x9000 | saved[dac3r])) || failed=1
+    set_verb 0x1b 0x300 $((0xa000 | saved[pinl])) || failed=1
+    set_verb 0x1b 0x300 $((0x9000 | saved[pinr])) || failed=1
+    for i in "${COEFS[@]}"; do
+        [[ $(get_coef "$i") == "${saved[$i]}" ]] || { say "Setting $i did not go back to ${saved[$i]}."; failed=1; }
+    done
+    if ((failed)); then
+        say "Some settings were not restored. Shut the laptop down fully to clear them."
+    else
+        say "All settings were put back."
+    fi
+}
+cleanup() {
+    local status=$?
+    trap - EXIT
+    trap '' INT TERM
+    set +e
+    [[ $changed == no ]] || restore
+    [[ -z $player ]] || { kill "$player" 2>/dev/null; wait "$player" 2>/dev/null; }
+    exit "$status"
+}
+
+is_playing() { grep -qs 'state: RUNNING' "$card_dir"/pcm0p/sub*/status; }
+play() {
+    speaker-test -c 2 -t wav -D "$1" >/dev/null 2>&1 &
+    player=$!
+    local _
+    for _ in {1..10}; do
+        sleep 0.5
+        is_playing && return 0
+        kill -0 "$player" 2>/dev/null || break
+    done
+    kill "$player" 2>/dev/null || true
+    wait "$player" 2>/dev/null || true
+    player=''
+    return 1
+}
+
+# ask QUESTION: returns 0 for clear sound, otherwise records the answer.
+ask() {
+    local answer
+    is_playing || die "the test sound stopped. Run the test again."
+    while true; do
+        read -rp "$1 [y = yes, even if quiet, s = only static, n = nothing, q = stop] " answer ||
+            die "no answer given."
+        case $answer in
+            [Yy]*) say "  heard: yes"; return 0 ;;
+            [Ss]*) say "  heard: only static"; return 1 ;;
+            [Nn]*) say "  heard: nothing"; return 1 ;;
+            [Qq]*) say "  stopped here"; exit 0 ;;
+        esac
+    done
+}
+
+# save COEF...: load the Windows values of these settings at every startup.
+# The kernel sends them each time it starts or wakes the chip.
+save() {
+    local c
+    if [[ ! -e $PARAM_DIR/patch ]]; then
+        say "This kernel can't load saved audio settings, so nothing was saved."
+        return 0
+    fi
+    {
+        echo "[codec]"
+        echo "$VENDOR_ID $SUBSYSTEM_ID $address"
+        echo
+        echo "[verb]"
+        for c in "$@"; do
+            echo "0x20 0x500 $c"
+            echo "0x20 0x400 ${WINDOWS[$c]}"
+        done
+    } | sudo tee "$FIRMWARE" >/dev/null
+    # One entry per HD audio controller. Other controllers ignore the file,
+    # because it names this exact chip.
+    echo "options snd-hda-intel patch=surface-audio.fw,surface-audio.fw,surface-audio.fw" |
+        sudo tee "$MODPROBE_CONF" >/dev/null
+    if command -v restorecon >/dev/null; then sudo restorecon "$FIRMWARE" "$MODPROBE_CONF"; fi
+    say "Settings saved. Restart to use them. To undo this, run: surface-audio disable"
+}
+
+# found STEP COEF...: with no settings listed, the result can't be saved yet.
+found() {
+    local answer
+    say "SOUND after: $1"
+    shift
+    echo
+    echo "Now plug in wired headphones and wait a few seconds."
+    ask "Do the headphones play?" || true
+    read -rp "Unplug the headphones, then press Enter. " _ || true
+    if (($#)); then
+        read -rp "Load these settings at every startup? [y/n] " answer || answer=n
+        if [[ $answer == [Yy]* ]]; then save "$@"; else say "Not saved."; fi
+    else
+        say "This beta can't save this step yet."
+    fi
+    echo "Putting the chip back as it was for now..."
+    exit 0
+}
+
+echo "surface-audio $VERSION: a beta that has not been confirmed on real hardware."
+sudo -v || die "sudo access is needed to talk to the audio chip."
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+echo "Playing a test sound..."
+play default || play "plughw:$card,0" ||
+    die "could not play through card $card. Choose the built-in speakers as the output in Settings > Sound, then try again."
+
+say "surface-audio $VERSION"
+say "Kernel: $(uname -r)"
+if [[ $(get_coef 0x22) == 0x0039 && $(get_coef 0x26) == 0xb011 ]]; then
+    say "Leftovers from the earlier alc298-samsung-amp experiment are still in the chip."
+    [[ $ignore_leftovers == yes ]] ||
+        die "shut the laptop down fully (not Restart), start it and run this again.
+If you have just done that, run: surface-audio test --ignore-leftovers"
+fi
+
+for c in "${COEFS[@]}"; do
+    saved[$c]=$(get_coef "$c")
+    say "  before: $c = ${saved[$c]}"
+done
+saved[route]=$(verb 0x1b 0xf01 0)
+saved[eapd]=$(verb 0x1b 0xf0c 0)
+saved[dac2l]=$(verb 0x02 0xb00 0xa000)
+saved[dac2r]=$(verb 0x02 0xb00 0x8000)
+saved[dac3l]=$(verb 0x03 0xb00 0xa000)
+saved[dac3r]=$(verb 0x03 0xb00 0x8000)
+saved[pinl]=$(verb 0x1b 0xb00 0xa000)
+saved[pinr]=$(verb 0x1b 0xb00 0x8000)
+for key in route eapd dac2l dac2r dac3l dac3r pinl pinr; do say "  before: $key = ${saved[$key]}"; done
+
+say "Step 0: nothing changed"
+! ask "Do you hear anything from the speakers?" || { say "Audio already works, so nothing was changed."; exit 0; }
+
+# From here on, cleanup puts everything back. Start at a reduced volume (-17 dB)
+# so that a sudden success isn't loud.
+changed=yes
+set_verb 0x03 0x300 0xb040
+
+say "Step 1: output enable bits (0x10)"
+set_coef 0x10 $((saved[0x10] | 0x8000))
+sleep 0.2
+set_coef 0x10 $((saved[0x10] | 0xc000))
+! ask "Do you hear it now?" || found "step 1" 0x10
+
+say "Step 2: the other settings that differ from Windows"
+for c in "${COEFS[@]}"; do set_coef "$c" "${WINDOWS[$c]}"; done
+! ask "Do you hear it now?" || found "step 2" "${COEFS[@]}"
+
+say "Step 3: the Windows route to the speakers (output 0x02)"
+set_verb 0x02 0x300 0xb040
+set_verb 0x1b 0x701 0x00
+! ask "Do you hear it now?" || found "step 3"
+
+say "Step 4: amplifier power flag off, as in Windows"
+set_verb 0x1b 0x70c 0x00
+! ask "Do you hear it now?" || found "step 4"
+
+for c in "${COEFS[@]}"; do say "  at end: $c = $(get_coef "$c")"; done
+say "No clear sound in any step."
+echo "Please share this file: $log"
