@@ -94,8 +94,8 @@ play default || play "plughw:$card,0" ||
 
 heard=unknown
 if [[ -t 0 ]]; then
-    read -rp "Can you hear it? [y/n] " answer
-    case $answer in [Yy]*) heard=yes ;; [Nn]*) heard=no ;; esac
+    read -rp "What do you hear? [y = clear sound, s = static, n = nothing] " answer
+    case $answer in [Yy]*) heard=yes ;; [Ss]*) heard=static ;; [Nn]*) heard=no ;; esac
 fi
 
 original=$(cat "$DUMP_COEF")

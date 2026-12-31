@@ -4,13 +4,55 @@ These steps record how the Windows driver sets up the Realtek ALC274 while sound
 
 **These steps have not been tested on this laptop yet.** If one doesn't match what you see, stop and note what happened.
 
-You need a Surface Laptop 4 (AMD) with Windows and Fedora installed, wired headphones, and a USB stick.
+## Choose your setup
+
+- **One laptop:** a Surface Laptop 4 (AMD) with both Windows and Fedora. Do every part.
+- **Two laptops:** Windows on one Surface Laptop 4 (AMD) and Fedora on another, for example a 13.5-inch and a 15-inch. Do every part except the warm restart, which needs both systems on the same laptop. Check first that the two laptops match, as described below.
+
+You also need wired headphones and a USB stick.
+
+## Check the Windows laptop first
+
+Do this before capturing anything. The 13.5-inch and 15-inch models may not use the same audio setup, and we haven't confirmed that they do.
+
+1. In PowerShell, find the exact model:
+
+   ```powershell
+   (Get-CimInstance -Namespace root\wmi -ClassName MS_SystemInformation).SystemSKU
+   ```
+
+   | Result | Model |
+   | --- | --- |
+   | `Surface_Laptop_4_1958:1959` | 13.5-inch AMD: continue |
+   | `Surface_Laptop_4_1952:1953` | 15-inch AMD: continue |
+   | `Surface_Laptop_4_1950:1951` | 13.5-inch Intel: stop |
+   | `Surface_Laptop_4_1978:1979` | 15-inch Intel: stop |
+
+   These come from [Microsoft's SKU list](https://learn.microsoft.com/en-us/surface/surface-system-sku-reference).
+
+2. Find the audio chip's ID:
+
+   ```powershell
+   Get-CimInstance Win32_PnPEntity | ? DeviceID -match 'VEN_10EC' | fl Name,DeviceID
+   ```
+
+   Look for `DEV_0274` and `SUBSYS_10EC122C`.
+
+3. If you use two laptops, check the ID in Fedora as well:
+
+   ```bash
+   grep -E '^(Codec|Vendor Id|Subsystem Id)' /proc/asound/card*/codec#*
+   ```
+
+   Look for `0x10ec0274` and `0x10ec122c`.
+
+If both IDs match, the capture is worth comparing. It still doesn't prove the two sizes are wired the same way, so treat any setting taken from the other size as something to test, not a known fix. If either ID differs, stop and share both results before going further.
 
 ## Part 1: In Windows
 
 1. **Turn off Fast Startup.** Go to Control Panel > Power Options > Choose what the power buttons do, and untick "Turn on fast startup". If the option isn't there, it is already off.
 
-2. **Check that the speakers and headphones both play sound.** If they don't, fix that first, because the capture is only useful when audio works.
+2. **Check that the speakers and headphones both play sound.** On a fresh Windows install, run Windows Update first so it can install the Surface audio driver. If there is still no sound, fix that first, because the capture is only useful when audio works.
 
 3. **Record the driver details.** Open PowerShell as administrator and run:
 
@@ -18,8 +60,6 @@ You need a Surface Laptop 4 (AMD) with Windows and Fedora installed, wired headp
    mkdir C:\audio
    Get-CimInstance Win32_PnPSignedDriver | ? HardwareID -match 'VEN_10EC' | fl DeviceName,HardwareID,DriverVersion,InfName | Tee-Object C:\audio\driver.txt
    ```
-
-   The hardware ID should contain `DEV_0274` and `SUBSYS_10EC122C`. If it doesn't, you have a different model and these captures won't apply to it.
 
 4. **Export the driver for your own reference.** Replace `oemXX.inf` with the `InfName` from step 3:
 
@@ -44,26 +84,29 @@ You need a Surface Laptop 4 (AMD) with Windows and Fedora installed, wired headp
 
 ## Part 2: In Fedora
 
-Put [`capture-codec.sh`](../scripts/capture-codec.sh) on the Fedora side before you start. Keep headphones unplugged for both runs. The test sound may be loud if it works.
+Put [`capture-codec.sh`](../scripts/capture-codec.sh) on the Fedora side before you start. Keep headphones unplugged. The test sound may be loud if it works.
 
-1. **Warm restart.** Play a sound in Windows, choose **Restart** (not Shut down), and boot straight into Fedora. Then run:
-
-   ```bash
-   ./scripts/capture-codec.sh warm
-   ```
-
-2. **Cold boot.** Shut the laptop down fully, turn it on, and boot straight into Fedora. Then run:
+1. **Cold boot.** Shut the laptop down fully, turn it on, and boot straight into Fedora. Then run:
 
    ```bash
    ./scripts/capture-codec.sh cold
    ```
 
-Run the script even if you hear nothing. It asks whether you heard the sound and records your answer. If audio works after the warm restart but not after the cold boot, that strongly suggests Windows sets something that Linux doesn't.
+2. **Warm restart (one laptop only, optional).** Play a sound in Windows, choose **Restart** (not Shut down), and boot straight into Fedora. Then run:
+
+   ```bash
+   ./scripts/capture-codec.sh warm
+   ```
+
+Run the script even if you hear nothing. It asks what you heard and records your answer.
+
+The warm restart may not make audio work. The [linux-surface wiki](https://github.com/linux-surface/linux-surface/wiki/Surface-Laptop-4) reports quiet static instead of audio when Windows was booted just before Linux, and recommends a full shutdown. Clear sound after a warm restart would be a useful clue. Static or silence doesn't rule anything out.
 
 ## What you should have
 
 - `driver.txt`, `speakers.txt`, `headphones.txt` and `idle.txt` from Windows
-- `fedora-warm.txt` and `fedora-cold.txt` from Fedora
+- `fedora-cold.txt` from Fedora, plus `fedora-warm.txt` if you did the warm restart
+- the model and audio IDs of each laptop
 
 Read through the files before you share them publicly, and remove anything personal, such as a user name or serial number.
 

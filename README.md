@@ -12,7 +12,7 @@ The likely cause is chip setup that the Windows driver does and Linux doesn't. T
 
 | | |
 | --- | --- |
-| Laptop | Surface Laptop 4 (AMD) |
+| Laptop | Surface Laptop 4 (AMD), 15-inch. The 13.5-inch is not confirmed to be the same. |
 | Audio chip | Realtek ALC274 (`10ec:0274`) |
 | Subsystem ID | `10ec122c` |
 
@@ -24,7 +24,7 @@ grep -E '^(Codec|Vendor Id|Subsystem Id)' /proc/asound/card*/codec#*
 
 ## How to help
 
-If you have this laptop with Windows and Fedora installed, follow the [capture guide](docs/windows-capture.md). It uses [`scripts/capture-codec.sh`](scripts/capture-codec.sh) on the Fedora side, which:
+You need Windows and Fedora, either on one Surface Laptop 4 (AMD) or on two. Follow the [capture guide](docs/windows-capture.md), which starts by checking that your laptops match. It uses [`scripts/capture-codec.sh`](scripts/capture-codec.sh) on the Fedora side, which:
 
 - finds the ALC274 and plays a test sound
 - saves the chip's settings to a text file
