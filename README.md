@@ -1,16 +1,28 @@
 # Surface4-AMD-sound
 
-Adding sound to surface-linux on the Surface Laptop 4 (AMD).
+Getting sound working in Linux on the Surface Laptop 4 (AMD), when the speakers and headphone jack are both silent.
 
-> **Try a full shutdown first.** On the laptop this was built for, speakers and headphones started working after a full shutdown (not Restart), with none of the settings in this repository applied. The speakers have since worked on both the standard Fedora kernel and the linux-surface kernel, so the shutdown is the likely reason. The silence may start when Windows ran on the laptop before Linux and the laptop was only ever restarted, not shut down.
+## Fix: shut down fully
 
-`surface-audio` 1.0.0-beta.2 is a diagnostic tool, not a confirmed fix. Use it if audio is still silent after a full shutdown.
+1. Choose **Shut down**, not Restart, and wait for the laptop to turn off.
+2. Turn it on and start Linux directly. If you also have Windows, don't start it first.
+3. Play something.
 
-## Install and test
+This brought back the speakers and headphones on one laptop: a 15-inch Surface Laptop 4 (AMD) running Fedora. No other change was needed. Sound kept working after a restart and after sleep, and the speakers work on both the standard Fedora kernel and the linux-surface kernel. **It has only been seen on that one laptop**, so please [open an issue](../../issues) to say whether it works on yours.
 
-For the Surface Laptop 4 (AMD) on Fedora with the linux-surface kernel.
+## Check that you have the same audio chip
 
-1. Get the files and install. While this repository is private, you need to sign in to GitHub first:
+```bash
+grep -E '^(Codec|Vendor Id|Subsystem Id)' /proc/asound/card*/codec#*
+```
+
+Look for `0x10ec0274` (Realtek ALC274) and `0x10ec122c`. The 13.5-inch model hasn't been checked.
+
+## If it's still silent
+
+`surface-audio` 1.0.0-beta.2 is a diagnostic tool, not a confirmed fix. It tries a few chip settings while a sound plays, asks what you hear, and puts everything back. It has never been run on a laptop that was silent at the time.
+
+1. Install it on Fedora. While this repository is private, sign in to GitHub first:
 
    ```bash
    sudo dnf install -y gh git
@@ -20,17 +32,14 @@ For the Surface Laptop 4 (AMD) on Fedora with the linux-surface kernel.
    ./install.sh
    ```
 
-   The installer stops if the laptop doesn't have the right audio chip.
-
-2. Shut down fully (not Restart), start again, and unplug any headphones.
-
-3. Run the test and answer what you hear:
+2. Unplug any headphones, then run the test **while the laptop is silent**:
 
    ```bash
    surface-audio test
    ```
 
-   It changes one group of settings at a time at reduced volume, then puts everything back. If you hear sound, it offers to load those settings at every startup. Results are saved in your home folder as `surface-audio-test-*.txt`.
+3. If you hear sound, it may offer to load those settings at every startup.
+4. Open an issue with the `surface-audio-test-*.txt` file from your home folder, whether or not it helped.
 
 | Command | What it does |
 | --- | --- |
@@ -40,39 +49,10 @@ For the Surface Laptop 4 (AMD) on Fedora with the linux-surface kernel.
 
 After `disable` or `uninstall`, shut down fully to clear the settings from the chip.
 
-## The problem
+## Why it happens
 
-On Fedora, the laptop detected its audio chip and streamed sound to it, but the speakers and headphone jack stayed silent. Another owner reported the same silence on Linux Mint in [linux-surface issue #1806](https://github.com/linux-surface/linux-surface/issues/1806).
+This isn't proven. While the laptop was silent, parts of the audio chip appeared to be in a low-power state, and the chip still held some settings that match Windows. Windows may have left it that way, and restarting may not cut the chip's power. The [findings](docs/findings.md) have the full comparison.
 
-When it was silent, parts of the audio chip appeared to be in a low-power state. The evidence points to settings left behind by Windows. See [the findings](docs/findings.md).
+Another owner reported the same silence on Linux Mint in [linux-surface issue #1806](https://github.com/linux-surface/linux-surface/issues/1806). We don't know whether it has the same cause.
 
-| | |
-| --- | --- |
-| Laptop | Surface Laptop 4 (AMD), 15-inch. The 13.5-inch is not confirmed to be the same. |
-| Audio chip | Realtek ALC274 (`10ec:0274`) |
-| Subsystem ID | `10ec122c` |
-
-To check that yours matches, run:
-
-```bash
-grep -E '^(Codec|Vendor Id|Subsystem Id)' /proc/asound/card*/codec#*
-```
-
-## How to help
-
-You need Windows and Fedora, either on one Surface Laptop 4 (AMD) or on two. Follow the [capture guide](docs/windows-capture.md), which starts by checking that your laptops match. It uses [`scripts/capture-codec.sh`](scripts/capture-codec.sh) on the Fedora side, which:
-
-- finds the ALC274 and plays a test sound
-- saves the chip's settings to a text file
-- puts the kernel setting it changes back as it was
-
-It needs `alsa-utils` (`sudo dnf install alsa-utils`).
-
-Open an issue to share your text files. Please don't upload the Realtek driver files or RtHDDump, because they aren't ours to redistribute.
-
-## Next steps
-
-1. Check audio after a Restart and after sleep.
-2. On a laptop with Windows, choose Restart in Windows, start Linux, and see whether the silence appears.
-3. If it does, run `surface-audio test` before shutting down.
-4. If a setting then brings the sound back, send it to the Linux kernel.
+If you have Windows and Linux, the [capture guide](docs/windows-capture.md) explains how to record the chip's settings in each. Please don't upload Realtek driver files or RtHDDump, because they aren't ours to redistribute.

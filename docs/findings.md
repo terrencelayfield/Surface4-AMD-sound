@@ -1,5 +1,7 @@
 # Audio findings
 
+These results come from one laptop that was silent in Fedora and a second, matching laptop running Windows.
+
 All captures came from 15-inch Surface Laptop 4 (AMD) laptops with the same audio ID (`10ec:0274`, subsystem `10ec122c`). Windows used Realtek driver 6.0.9023.2.
 
 ## Current status
@@ -11,7 +13,7 @@ Speakers and headphones work in Fedora after a full shutdown, with no settings f
 | `7.3.11-300.fc45` (standard Fedora) | Speakers and headphones work | "Fedora, working" column |
 | `7.3.10-1.surface.fc45` (linux-surface) | Speakers work, headphones not reported | The same |
 
-So the linux-surface kernel doesn't cause the silence by itself. The full shutdown is the most likely reason the sound came back. The silence hasn't been reproduced since, and it isn't recorded whether the linux-surface run also followed a full shutdown.
+So the linux-surface kernel doesn't cause the silence by itself. The full shutdown is the most likely reason the sound came back. Sound also kept working after a restart and after sleep. The silence hasn't been reproduced since, and it isn't recorded whether the linux-surface run also followed a full shutdown.
 
 ## Settings compared (node 0x20)
 
@@ -53,7 +55,7 @@ The other 114 settings are the same in both Fedora captures. Outside this table,
 3. Linux doesn't write these three settings for this chip, so it never turned the power back on.
 4. A full shutdown reset the chip.
 
-This fits the captures but is not proven. The silence hasn't been reproduced, and the laptop's earlier history isn't recorded. The [linux-surface wiki](https://github.com/linux-surface/linux-surface/wiki/Surface-Laptop-4) describes a similar problem: static instead of audio when Windows ran just before Linux, fixed by a full shutdown.
+This fits the captures but is not proven. The silence hasn't been reproduced, and we don't know whether Windows ever ran on that laptop. The [linux-surface wiki](https://github.com/linux-surface/linux-surface/wiki/Surface-Laptop-4) describes a similar problem: static instead of audio when Windows ran just before Linux, fixed by a full shutdown.
 
 ## Recovering without a shutdown
 
